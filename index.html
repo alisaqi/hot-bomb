@@ -38,6 +38,10 @@ input:focus{outline:var(--px) solid var(--green);outline-offset:var(--px)}
 body.bomb{animation:flash .5s steps(2) infinite}
 @keyframes flash{from{background:#b91c1c}to{background:#450a0a}}
 body.out{background:#1a1a1a;color:#8a8a8a}
+body.blast{animation:blast 1s steps(1) 1}
+@keyframes blast{0%{background:#fde047}15%{background:#f97316}35%{background:#ef4444}60%{background:#7f1d1d}100%{background:#1a1a1a}}
+.fusebar{height:16px;background:#fde047;margin:20px auto 0;width:min(80vw,320px);transform-origin:left;animation:fuse var(--hold) steps(12) forwards}
+@keyframes fuse{to{transform:scaleX(0)}}
 body.win{background:#166534}
 #throw{width:min(80vw,320px);padding:26px 0;font-size:28px;margin-top:24px;background:var(--ink);color:#b91c1c}
 #throw.wait{background:#3a3550;color:#8d89a6}
@@ -51,7 +55,7 @@ body.win{background:#166534}
 #main .howto{max-width:640px;font-size:30px}
 .pulse{animation:pulse .5s steps(2) infinite alternate}
 @keyframes pulse{to{transform:scale(1.1)}}
-@media (prefers-reduced-motion:reduce){body.bomb{animation:none;background:#b91c1c}.shake,.pulse{animation:none}}
+@media (prefers-reduced-motion:reduce){body.bomb{animation:none;background:#b91c1c}body.blast{animation:none}.shake,.pulse{animation:none}}
 @media (max-width:800px){.host{grid-template-columns:1fr}}
 </style>
 </head>
@@ -64,6 +68,8 @@ const SUPABASE_ANON_KEY = 'sb_publishable_ZY9a2Uu2_lhmZtor7H09oA_49SvTyM-';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const isHost = new URLSearchParams(location.search).has('host');
+const room = new URLSearchParams(location.search).get('room') || ''; // ?room=x gives a separate game
+const ROOM = 'hotbomb' + room;
 const app = document.getElementById('app');
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -132,7 +138,8 @@ function sprite(name, width, cls = '') {
 const HOWTO = `<div class="howto frame"><div class="label">HOW TO PLAY</div><ol>
   <li>Scan the code and type your name.</li>
   <li>The bomb lands on a random phone. That screen <b>flashes red</b>.</li>
-  <li>Wait for <b>THROW</b>, then tap it. The bomb flies to a random player.</li>
+  <li>Wait for <b>THROW</b>, then tap it fast. The bomb flies to a random player.</li>
+  <li>Hold it for <b>3 seconds</b> and it blows up in your hands.</li>
   <li>A hidden fuse blows the bomb up. The player who holds it is out.</li>
   <li>The last player left wins.</li></ol></div>`;
 
@@ -140,10 +147,10 @@ const HOWTO = `<div class="howto frame"><div class="label">HOW TO PLAY</div><ol>
 function host() {
   const players = new Map(); // presence key -> name
   const fresh = () => ({ phase: 'lobby', holder: null, holderName: '', out: [], lastOut: '', winner: '', winnerId: null });
-  let game = fresh(), fuse, next, fame = [];
+  let game = fresh(), fuseAt = 0, next, fame = [];
   const alive = () => [...players.keys()].filter(id => !game.out.includes(id));
 
-  const url = location.origin + location.pathname;
+  const url = location.origin + location.pathname + (room ? '?room=' + encodeURIComponent(room) : '');
   app.innerHTML = `<div class="host">
     <div><h1>HOT BOMB</h1>
       <img class="frame" src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(url)}" width="280" height="280" alt="QR code to join the game">
@@ -169,8 +176,7 @@ function host() {
     const a = alive();
     if (a.length < 2) return finish(a);
     game.phase = 'live';
-    clearTimeout(fuse);
-    fuse = setTimeout(explode, rand(8000, 20000)); // the hidden fuse
+    fuseAt = Date.now() + rand(8000, 20000); // the hidden fuse
     giveBomb(pick(a));
   }
   function explode() {
@@ -185,7 +191,7 @@ function host() {
     next = setTimeout(startRound, 3000);
   }
   async function finish(a) {
-    clearTimeout(fuse); clearTimeout(next);
+    clearTimeout(next);
     game.phase = 'over';
     game.holder = null;
     game.winnerId = a.length === 1 ? a[0] : null;
@@ -197,14 +203,16 @@ function host() {
       loadFame();
     }
   }
-  function newGame() { clearTimeout(fuse); clearTimeout(next); game = fresh(); publish(); }
+  function newGame() { clearTimeout(next); game = fresh(); publish(); }
+  // Browsers slow timers in background tabs, so also check the fuse on each throw.
+  setInterval(() => { if (game.phase === 'live' && Date.now() >= fuseAt) explode(); }, 250);
   async function loadFame() {
     const { data, error } = await sb.from('winners').select('name').order('created_at', { ascending: false }).limit(8);
     if (error) console.error('load winners failed', error); else fame = data;
     render();
   }
 
-  ch = sb.channel('hotbomb')
+  ch = sb.channel(ROOM)
     .on('presence', { event: 'sync' }, () => {
       players.clear();
       for (const [id, metas] of Object.entries(ch.presenceState())) players.set(id, metas[0].name);
@@ -217,8 +225,12 @@ function host() {
     })
     .on('broadcast', { event: 'throw' }, ({ payload }) => {
       if (game.phase !== 'live' || payload.from !== game.holder) return;
+      if (Date.now() >= fuseAt) return explode();
       const others = alive().filter(id => id !== payload.from);
       if (others.length) giveBomb(pick(others));
+    })
+    .on('broadcast', { event: 'boom' }, ({ payload }) => {
+      if (game.phase === 'live' && payload.from === game.holder) explode(); // the holder kept it too long
     })
     .subscribe();
   render();
@@ -229,7 +241,8 @@ function host() {
 function player() {
   // sessionStorage, so that two tabs on one laptop are two players.
   const me = { id: sessionStorage.hbId || (sessionStorage.hbId = crypto.randomUUID()), name: localStorage.hbName || '' };
-  let state = { phase: 'lobby', out: [] }, joined = false, readyAt = 0, lastHolder = null, readyTimer;
+  const HOLD_MS = 3000; // after THROW shows, you have this long before it blows up in your hands
+  let state = { phase: 'lobby', out: [] }, joined = false, readyAt = 0, lastHolder = null, readyTimer, holdTimer, wasOut = false;
 
   function render() {
     const b = document.body;
@@ -239,20 +252,30 @@ function player() {
       document.getElementById('f').onsubmit = e => { e.preventDefault(); join(document.getElementById('name').value.trim()); };
       return;
     }
+    const isOut = state.out.includes(me.id), newlyOut = isOut && !wasOut;
+    wasOut = isOut;
     const mine = state.phase === 'live' && state.holder === me.id;
     if (mine && lastHolder !== me.id) {
       readyAt = Date.now() + rand(300, 1200); // the bomb arms before you can throw it; this also slows the message rate
       navigator.vibrate?.(300); // Android only; iPhone web pages cannot vibrate
       clearTimeout(readyTimer);
       readyTimer = setTimeout(render, readyAt - Date.now() + 5);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (state.holder !== me.id) return;
+        send('boom', { from: me.id });
+        state = { ...state, holder: null, out: [...state.out, me.id] }; // show the blast now; the host confirms
+        render();
+      }, readyAt - Date.now() + HOLD_MS);
     }
     lastHolder = mine ? me.id : state.holder;
     if (mine) {
       b.className = 'bomb';
       const ready = Date.now() >= readyAt;
-      app.innerHTML = `<div>${sprite('bomb', 'min(55vw,240px)', 'shake')}<div class="big">YOU HAVE IT!</div><button id="throw" class="${ready ? '' : 'wait'}">${ready ? 'THROW!' : 'WAIT…'}</button></div>`;
+      app.innerHTML = `<div>${sprite('bomb', 'min(55vw,240px)', 'shake')}<div class="big">YOU HAVE IT!</div><button id="throw" class="${ready ? '' : 'wait'}">${ready ? 'THROW!' : 'WAIT…'}</button>${ready ? `<div class="fusebar" style="--hold:${readyAt + HOLD_MS - Date.now()}ms"></div>` : ''}</div>`;
       document.getElementById('throw').onpointerdown = () => {
         if (Date.now() < readyAt) return;
+        clearTimeout(holdTimer);
         send('throw', { from: me.id });
         state = { ...state, holder: null }; // stop the flash now; the host sends the new holder
         render();
@@ -261,10 +284,11 @@ function player() {
     }
     if (state.phase === 'over') {
       if (state.winnerId === me.id) { b.className = 'win'; app.innerHTML = `<div>${sprite('cup', '160px')}<div class="big">YOU WIN!</div></div>`; }
+      else if (isOut) { b.className = newlyOut ? 'out blast' : 'out'; app.innerHTML = `<div>${sprite('boom', 'min(60vw,260px)')}<div class="big">BOOM! YOU'RE OUT</div><div class="label">${esc(state.winner || 'Nobody')} WINS</div></div>`; }
       else app.innerHTML = `<div>${sprite('cup', '120px')}<div class="big">${esc(state.winner || 'Nobody')} WINS</div></div>`;
-    } else if (state.out.includes(me.id)) {
-      b.className = 'out';
-      app.innerHTML = `<div>${sprite('boom', '160px')}<div class="big">YOU'RE OUT</div><div class="label">WATCH THE BIG SCREEN</div></div>`;
+    } else if (isOut) {
+      b.className = newlyOut ? 'out blast' : 'out';
+      app.innerHTML = `<div>${sprite('boom', 'min(60vw,260px)')}<div class="big">BOOM! YOU'RE OUT</div><div class="label">WATCH THE BIG SCREEN</div></div>`;
     } else if (state.phase === 'live') {
       app.innerHTML = `<div>${sprite('bomb', '120px')}<div class="label">THE BOMB IS WITH</div><div class="big">${esc(state.holderName)}</div></div>`;
     } else if (state.phase === 'boom') {
@@ -279,7 +303,7 @@ function player() {
     me.name = localStorage.hbName = name.slice(0, 16);
     joined = true;
     render();
-    ch = sb.channel('hotbomb', { config: { presence: { key: me.id } } })
+    ch = sb.channel(ROOM, { config: { presence: { key: me.id } } })
       .on('broadcast', { event: 'state' }, ({ payload }) => { state = payload; render(); })
       .subscribe(s => { if (s === 'SUBSCRIBED') ch.track({ name: me.name }); });
   }
