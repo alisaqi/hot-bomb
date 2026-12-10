@@ -36,9 +36,9 @@ body.win{background:#f5c400;color:#000}
 <body>
 <div id="app"></div>
 <script>
-// Paste these from Supabase: Project Settings > API. The anon key is public by design.
-const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+// The publishable key is public by design. RLS on the winners table guards the data.
+const SUPABASE_URL = 'https://lwmvtmyaqhaoayfqxnad.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ZY9a2Uu2_lhmZtor7H09oA_49SvTyM-';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const isHost = new URLSearchParams(location.search).has('host');
