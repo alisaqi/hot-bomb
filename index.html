@@ -8,31 +8,50 @@
 <meta name="description" content="A live party game for the whole room, built on Supabase Realtime. A bomb jumps between the phones in the room. Tap THROW to pass it to a random player before the hidden fuse goes off. The last player left wins.">
 <meta property="og:title" content="HOT BOMB: pass the bomb before it blows">
 <meta property="og:description" content="A live party game for the whole room on Supabase Realtime. Scan, join, and throw the bomb before it explodes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:dark;--px:4px;--ink:#f4f1e8;--bg:#14121f;--green:#3ecf8e;--red:#ef4444}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
-body{font:600 18px/1.3 system-ui,-apple-system,sans-serif;background:#0d0d0d;color:#f5f5f5;min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
-h1{font-size:clamp(40px,10vw,88px);margin:0 0 16px;letter-spacing:-1px}
-.big{font-size:clamp(32px,8vw,88px);font-weight:800;margin:12px 0;overflow-wrap:anywhere}
-.muted{color:#999}
-button{font:inherit;font-size:22px;padding:16px 36px;border:0;border-radius:14px;background:#3ecf8e;color:#000;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.35;cursor:default}
-input{font:inherit;font-size:22px;padding:14px;border-radius:12px;border:1px solid #444;background:#1a1a1a;color:#fff;width:100%;max-width:320px;text-align:center;margin-bottom:12px;-webkit-user-select:text;user-select:text}
+body{font:400 26px/1.15 'VT323',ui-monospace,monospace;background:var(--bg);color:var(--ink);min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px 16px;-webkit-user-select:none;user-select:none;overscroll-behavior:none;
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px)}
+.pix{font-family:'Press Start 2P',ui-monospace,monospace;font-weight:400;letter-spacing:0}
+h1{font:400 clamp(28px,8vw,56px)/1.2 'Press Start 2P',monospace;margin:12px 0 20px;color:var(--red);text-shadow:var(--px) var(--px) 0 #000}
+.big{font:400 clamp(22px,6vw,48px)/1.3 'Press Start 2P',monospace;margin:16px 0;overflow-wrap:anywhere}
+.label{font:400 14px/1.4 'Press Start 2P',monospace;color:#9a95b8;margin:8px 0}
+.sprite{display:block;margin:0 auto;height:auto;image-rendering:pixelated}
+/* Pixel frame: square shadows leave the corners cut, like 8-bit art. */
+.frame{box-shadow:calc(var(--px)*-1) 0 0 #000,var(--px) 0 0 #000,0 calc(var(--px)*-1) 0 #000,0 var(--px) 0 #000}
+button{font:400 18px/1 'Press Start 2P',monospace;padding:20px 28px;border:0;border-radius:0;background:var(--green);color:#0d0d0d;cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 calc(var(--px)*-1) 0 rgba(0,0,0,.35),calc(var(--px)*-1) 0 0 #000,var(--px) 0 0 #000,0 calc(var(--px)*-1) 0 #000,0 var(--px) 0 #000}
+button:active{transform:translateY(var(--px));box-shadow:calc(var(--px)*-1) 0 0 #000,var(--px) 0 0 #000,0 calc(var(--px)*-1) 0 #000,0 var(--px) 0 #000}
+button:disabled{background:#4a4760;color:#8d89a6;cursor:default}
+input{font:400 30px/1 'VT323',monospace;padding:12px;border:0;border-radius:0;background:#0b0a12;color:var(--ink);width:100%;max-width:320px;text-align:center;margin:8px 0 24px;-webkit-user-select:text;user-select:text}
+input:focus{outline:var(--px) solid var(--green);outline-offset:var(--px)}
+.howto{background:#1f1c30;padding:16px 20px;margin:28px auto 0;max-width:460px;text-align:left}
+.howto ol{margin:8px 0 0;padding-left:28px}
+.howto li{margin:6px 0}
+.howto b{color:#fde047;font-weight:400;white-space:nowrap}
 body.bomb{animation:flash .5s steps(2) infinite}
-@keyframes flash{from{background:#d00}to{background:#500}}
-body.out{background:#1c1c1c;color:#777}
-body.win{background:#f5c400;color:#000}
-#throw{width:min(75vw,340px);aspect-ratio:1;padding:0;border-radius:50%;font-size:40px;font-weight:900;background:#300;color:#a55}
-#throw.ready{background:#fff;color:#d00}
+@keyframes flash{from{background:#b91c1c}to{background:#450a0a}}
+body.out{background:#1a1a1a;color:#8a8a8a}
+body.win{background:#166534}
+#throw{width:min(80vw,320px);padding:26px 0;font-size:28px;margin-top:24px;background:var(--ink);color:#b91c1c}
+#throw.wait{background:#3a3550;color:#8d89a6}
+.shake{animation:shake .24s steps(1) infinite}
+@keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(calc(var(--px)*-1),0)}50%{transform:translate(var(--px),calc(var(--px)*-1))}75%{transform:translate(0,var(--px))}}
 .host{display:grid;grid-template-columns:320px 1fr;gap:48px;width:min(1200px,100%);align-items:start;text-align:left}
-.host img{background:#fff;border-radius:12px;display:block}
-.host li.dead{text-decoration:line-through;color:#666}
-#main{text-align:center;min-height:260px}
-.pulse{animation:pulse .6s ease-in-out infinite alternate}
-@keyframes pulse{to{transform:scale(1.08);color:#ff4d4d}}
-@media (prefers-reduced-motion:reduce){body.bomb{animation:none;background:#c00}.pulse{animation:none}}
+.host img{background:#fff;display:block;image-rendering:pixelated}
+.host ul,.host ol.fame{padding-left:28px;margin:8px 0}
+.host li.dead{text-decoration:line-through;color:#6b6780}
+#main{text-align:center;min-height:300px}
+#main .howto{max-width:640px;font-size:30px}
+.pulse{animation:pulse .5s steps(2) infinite alternate}
+@keyframes pulse{to{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){body.bomb{animation:none;background:#b91c1c}.shake,.pulse{animation:none}}
 @media (max-width:800px){.host{grid-template-columns:1fr}}
 </style>
 </head>
@@ -52,6 +71,71 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const send = (event, payload) => ch.send({ type: 'broadcast', event, payload });
 let ch;
 
+/* Pixel sprites: one character is one pixel. A dot is clear. */
+const PAL = { k: '#3a3656', d: '#24213a', w: '#e6e3ff', o: '#f97316', y: '#fde047', r: '#ef4444', b: '#a16207', g: '#9ca3af' };
+const SPRITES = {
+  bomb: [
+    '...........y.y..',
+    '............y...',
+    '..........oy.y..',
+    '.........o......',
+    '........bb......',
+    '.......ggg......',
+    '.....kkkkkkk....',
+    '....kkkkkkkkk...',
+    '...kwwkkkkkkkd..',
+    '...kwkkkkkkkkd..',
+    '..kkkkkkkkkkkdd.',
+    '..kkkkkkkkkkkdd.',
+    '..kkkkkkkkkkddd.',
+    '...kkkkkkkkddd..',
+    '....kkkkkdddd...',
+    '.....ddddddd....'],
+  boom: [
+    '.......y........',
+    '..y....y....y...',
+    '...y..ooo..y....',
+    '....ooorooo.....',
+    '..oorrrrrrroo...',
+    '.yorryyyyyrroy..',
+    'yoorryywwyrroooy',
+    '..orryywwwyrro..',
+    '.yorryyyyyyrroy.',
+    '..oorrryyrrroo..',
+    '....oorrrrroo...',
+    '...y.ooooooo.y..',
+    '..y....oo....y..',
+    '.y......y.....y.'],
+  cup: [
+    '..yyyyyyyyyyyy..',
+    'yyyyyyyyyyyyyyyy',
+    'y.yywyyyyyyyyy.y',
+    'y.yywyyyyyyyyy.y',
+    'y.yywyyyyyyyyy.y',
+    '.y.ywyyyyyyyy.y.',
+    '..yyyyyyyyyyyy..',
+    '....yyyyyyyy....',
+    '......yyyy......',
+    '.......yy.......',
+    '.......yy.......',
+    '.....oooooo.....',
+    '....oooooooo....',
+    '....oooooooo....'],
+};
+function sprite(name, width, cls = '') {
+  const rows = SPRITES[name], w = Math.max(...rows.map(r => r.length));
+  let rects = '';
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL[c]}"/>`; }));
+  return `<svg class="sprite ${cls}" viewBox="0 0 ${w} ${rows.length}" style="width:${width}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+}
+
+const HOWTO = `<div class="howto frame"><div class="label">HOW TO PLAY</div><ol>
+  <li>Scan the code and type your name.</li>
+  <li>The bomb lands on a random phone. That screen <b>flashes red</b>.</li>
+  <li>Wait for <b>THROW</b>, then tap it. The bomb flies to a random player.</li>
+  <li>A hidden fuse blows the bomb up. The player who holds it is out.</li>
+  <li>The last player left wins.</li></ol></div>`;
+
 /* HOST (big screen, open with ?host): owns the game state and the hidden fuse. */
 function host() {
   const players = new Map(); // presence key -> name
@@ -61,19 +145,19 @@ function host() {
 
   const url = location.origin + location.pathname;
   app.innerHTML = `<div class="host">
-    <div><h1>💣 HOT BOMB</h1>
-      <img src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(url)}" width="280" height="280" alt="QR code to join the game">
-      <p class="muted">${esc(url)}</p><ul id="players"></ul></div>
-    <div><div id="main"></div><h3>Hall of fame</h3><ol id="fame"></ol></div></div>`;
+    <div><h1>HOT BOMB</h1>
+      <img class="frame" src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(url)}" width="280" height="280" alt="QR code to join the game">
+      <p>${esc(url)}</p><div class="label">PLAYERS</div><ul id="players"></ul></div>
+    <div><div id="main"></div><div class="label" style="margin-top:32px">HALL OF FAME</div><ol class="fame" id="fame"></ol></div></div>`;
 
   function render() {
     document.getElementById('players').innerHTML = [...players].map(([id, n]) =>
       `<li class="${game.out.includes(id) ? 'dead' : ''}">${esc(n)}</li>`).join('');
     const m = document.getElementById('main');
-    if (game.phase === 'live') m.innerHTML = `<div class="muted">The bomb is with</div><div class="big pulse">${esc(game.holderName)}</div>`;
-    else if (game.phase === 'boom') m.innerHTML = `<div class="big">💥 ${esc(game.lastOut)} is out!</div>`;
-    else if (game.phase === 'over') m.innerHTML = `<div class="big">🏆 ${esc(game.winner || 'Nobody')} wins!</div><button id="go">NEW GAME</button>`;
-    else m.innerHTML = `<div class="big">${players.size} players</div><button id="go" ${alive().length < 2 ? 'disabled' : ''}>START</button>`;
+    if (game.phase === 'live') m.innerHTML = `${sprite('bomb', '200px', 'pulse')}<div class="label">THE BOMB IS WITH</div><div class="big">${esc(game.holderName)}</div>`;
+    else if (game.phase === 'boom') m.innerHTML = `${sprite('boom', '200px')}<div class="big">${esc(game.lastOut)} IS OUT!</div>`;
+    else if (game.phase === 'over') m.innerHTML = `${sprite('cup', '180px')}<div class="big">${esc(game.winner || 'Nobody')} WINS!</div><button id="go">NEW GAME</button>`;
+    else m.innerHTML = `${sprite('bomb', '140px')}<div class="big">${players.size} PLAYERS</div><button id="go" ${alive().length < 2 ? 'disabled' : ''}>START</button>${HOWTO}`;
     const go = document.getElementById('go');
     if (go) go.onclick = game.phase === 'over' ? newGame : startRound;
     document.getElementById('fame').innerHTML = fame.map(w => `<li>${esc(w.name)}</li>`).join('');
@@ -151,7 +235,7 @@ function player() {
     const b = document.body;
     b.className = '';
     if (!joined) {
-      app.innerHTML = `<form id="f"><h1>💣 HOT BOMB</h1><input id="name" maxlength="16" placeholder="Your name" autocomplete="nickname" required value="${esc(me.name)}"><br><button>JOIN</button></form>`;
+      app.innerHTML = `<form id="f">${sprite('bomb', '120px')}<h1>HOT BOMB</h1><input id="name" class="frame" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname" required value="${esc(me.name)}"><br><button>JOIN</button>${HOWTO}</form>`;
       document.getElementById('f').onsubmit = e => { e.preventDefault(); join(document.getElementById('name').value.trim()); };
       return;
     }
@@ -166,7 +250,7 @@ function player() {
     if (mine) {
       b.className = 'bomb';
       const ready = Date.now() >= readyAt;
-      app.innerHTML = `<button id="throw" class="${ready ? 'ready' : ''}">${ready ? 'THROW!' : 'WAIT…'}</button>`;
+      app.innerHTML = `<div>${sprite('bomb', 'min(55vw,240px)', 'shake')}<div class="big">YOU HAVE IT!</div><button id="throw" class="${ready ? '' : 'wait'}">${ready ? 'THROW!' : 'WAIT…'}</button></div>`;
       document.getElementById('throw').onpointerdown = () => {
         if (Date.now() < readyAt) return;
         send('throw', { from: me.id });
@@ -176,17 +260,17 @@ function player() {
       return;
     }
     if (state.phase === 'over') {
-      if (state.winnerId === me.id) { b.className = 'win'; app.innerHTML = `<div class="big">🏆 You win!</div>`; }
-      else app.innerHTML = `<div class="big">🏆 ${esc(state.winner || 'Nobody')} wins</div>`;
+      if (state.winnerId === me.id) { b.className = 'win'; app.innerHTML = `<div>${sprite('cup', '160px')}<div class="big">YOU WIN!</div></div>`; }
+      else app.innerHTML = `<div>${sprite('cup', '120px')}<div class="big">${esc(state.winner || 'Nobody')} WINS</div></div>`;
     } else if (state.out.includes(me.id)) {
       b.className = 'out';
-      app.innerHTML = `<div class="big">💥 You're out</div>`;
+      app.innerHTML = `<div>${sprite('boom', '160px')}<div class="big">YOU'RE OUT</div><div class="label">WATCH THE BIG SCREEN</div></div>`;
     } else if (state.phase === 'live') {
-      app.innerHTML = `<div class="muted">The bomb is with</div><div class="big">${esc(state.holderName)}</div>`;
+      app.innerHTML = `<div>${sprite('bomb', '120px')}<div class="label">THE BOMB IS WITH</div><div class="big">${esc(state.holderName)}</div></div>`;
     } else if (state.phase === 'boom') {
-      app.innerHTML = `<div class="big">💥 ${esc(state.lastOut)} is out!</div>`;
+      app.innerHTML = `<div>${sprite('boom', '140px')}<div class="big">${esc(state.lastOut)} IS OUT!</div></div>`;
     } else {
-      app.innerHTML = `<div class="big">You're in, ${esc(me.name)}</div><div class="muted">Wait for the host to start</div>`;
+      app.innerHTML = `<div>${sprite('bomb', '120px')}<div class="big">YOU'RE IN, ${esc(me.name)}</div><div class="label">WAIT FOR THE HOST TO START</div>${HOWTO.replace('<li>Scan the code and type your name.</li>', '')}</div>`;
     }
   }
 
